@@ -1,0 +1,3 @@
+# 仅使用 Python 标准库（dataclasses / enum / json / argparse / unittest）。
+# 目标运行时：Python 3.8.2；在更新的 Python 上同样可运行。
+# 安装依赖：无

@@ -1,0 +1,45 @@
+{
+  "name": "canonical-upf-switch-stale-srv6-list",
+  "slices": 12,
+  "traffic": {"offered_uplink": 100, "offered_downlink": 100},
+  "upfs": [
+    {"upf_id": "upf-old", "name": "UPF-A 旧锚点", "anchor_sid": "2001:db8:100::1", "locator": "2001:db8:100::/64", "status": "active"},
+    {"upf_id": "upf-new", "name": "UPF-B 新锚点", "anchor_sid": "2001:db8:200::1", "locator": "2001:db8:200::/64", "status": "active"}
+  ],
+  "sids": [
+    {"value": "2001:db8:0:1::2", "owner_node": "core-rtr-1", "function": "End.X", "role": "transit", "locator": "2001:db8:0:1::/64", "status": "active"},
+    {"value": "2001:db8:100::1", "owner_node": "upf-old", "function": "End.M", "role": "anchor", "locator": "2001:db8:100::/64", "status": "active"},
+    {"value": "2001:db8:200::1", "owner_node": "upf-new", "function": "End.M", "role": "anchor", "locator": "2001:db8:200::/64", "status": "active"},
+    {"value": "2001:db8:aa::1", "owner_node": "gnb-01", "function": "End", "role": "gnb", "locator": "2001:db8:aa::/64", "status": "active"},
+    {"value": "2001:db8:ee::1", "owner_node": "dn-01", "function": "End", "role": "dn", "locator": "2001:db8:ee::/64", "status": "active"}
+  ],
+  "sessions": [
+    {"session_id": "sess-42", "ue_id": "ue-0001", "gnb_id": "gnb-01", "initial_upf": "upf-old", "ul_teid": "0x10000001", "dl_teid": "0x30000001", "ue_ip": "10.12.34.56", "dnn": "internet"}
+  ],
+  "teids": [
+    {"teid": "0x10000001", "session_id": "sess-42", "owner_node": "upf-old", "direction": "uplink", "status": "active", "note": "旧锚点 UPF 的 N3 上行 TEID"},
+    {"teid": "0x20000001", "session_id": "sess-42", "owner_node": "upf-new", "direction": "uplink", "status": "allocated", "note": "新锚点 UPF 的 N3 上行 TEID（切换后 gNB 已改用）"},
+    {"teid": "0x30000001", "session_id": "sess-42", "owner_node": "gnb-01", "direction": "downlink", "status": "active", "note": "gNB 旧 N3 下行 TEID"},
+    {"teid": "0x30000002", "session_id": "sess-42", "owner_node": "gnb-01", "direction": "downlink", "status": "allocated", "note": "gNB 新 N3 下行 TEID（切换后仅接受此值）"}
+  ],
+  "segment_lists": [
+    {"list_id": "list-n3-ul-old", "segments": ["2001:db8:0:1::2", "2001:db8:100::1"], "used_by": "gnb-01", "purpose": "n3-uplink", "session_id": "sess-42", "variant": "installed", "description": "gNB N3 上行 SRv6 段列表；UPF 切换后未更新，末段仍为旧锚点"},
+    {"list_id": "list-n3-dl-old", "segments": ["2001:db8:aa::1"], "used_by": "upf-old", "purpose": "n3-downlink", "session_id": "sess-42", "variant": "installed", "description": "旧 UPF 到 gNB 的下行段列表，被残留旧流表引用"},
+    {"list_id": "list-n6-dl-old", "segments": ["2001:db8:0:1::2", "2001:db8:100::1"], "used_by": "dn-01", "purpose": "n6-downlink", "session_id": "sess-42", "variant": "installed", "description": "DN/边缘回程 SRv6 段列表；切换后仍指向旧锚点"},
+    {"list_id": "list-n3-ul-new", "segments": ["2001:db8:0:1::2", "2001:db8:200::1"], "used_by": "gnb-01", "purpose": "n3-uplink", "session_id": "sess-42", "variant": "target", "description": "新锚点 N3 上行目标段列表（控制面期望）"},
+    {"list_id": "list-n3-dl-new", "segments": ["2001:db8:aa::1"], "used_by": "upf-new", "purpose": "n3-downlink", "session_id": "sess-42", "variant": "target", "description": "新 UPF 到 gNB 的下行目标段列表"},
+    {"list_id": "list-n6-dl-new", "segments": ["2001:db8:0:1::2", "2001:db8:200::1"], "used_by": "dn-01", "purpose": "n6-downlink", "session_id": "sess-42", "variant": "target", "description": "新锚点回程目标段列表（控制面期望）"}
+  ],
+  "path_states": [
+    {"path_id": "ps-n3-ul", "purpose": "n3-uplink", "session_id": "sess-42", "ingress_node": "gnb-01", "egress_node": "upf-old", "list_id": "list-n3-ul-old", "teid": "0x10000001", "enabled": true, "note": "gNB 实际安装的 N3 上行配置；commit 事件会把 TEID 更新为新值但不更新段列表"},
+    {"path_id": "ps-n6-dl", "purpose": "n6-downlink", "session_id": "sess-42", "ingress_node": "dn-01", "egress_node": "upf-old", "list_id": "list-n6-dl-old", "teid": null, "enabled": true, "note": "DN 回程实际安装的 SRv6 引导"}
+  ],
+  "flow_entries": [
+    {"node_id": "upf-old", "session_id": "sess-42", "incoming_teid": "0x10000001", "outgoing_teid": "0x30000001", "list_id": "list-n3-dl-old", "peer_node": "gnb-01", "state": "active", "since_slice": 0, "purpose": "n3", "note": "旧锚点流表；commit 后被引擎标记为 stale 但不删除"},
+    {"node_id": "gnb-01", "session_id": "sess-42", "incoming_teid": "0x30000001", "outgoing_teid": null, "list_id": null, "peer_node": null, "state": "active", "since_slice": 0, "purpose": "n3", "note": "gNB 旧下行 TEID 接纳表"}
+  ],
+  "events": [
+    {"at": 2, "order": 0, "type": "handover_prepare", "session_id": "sess-42", "target_upf": "upf-new", "target_sid": "2001:db8:200::1", "new_ul_teid": "0x20000001", "new_dl_teid": "0x30000002", "target_lists": {"n3-downlink": "list-n3-dl-new"}, "note": "SMF 准备新 UPF 资源与新 TEID"},
+    {"at": 4, "order": 0, "type": "handover_commit", "session_id": "sess-42", "target_upf": "upf-new", "target_sid": "2001:db8:200::1", "new_ul_teid": "0x20000001", "new_dl_teid": "0x30000002", "target_lists": {"n3-uplink": "list-n3-ul-new", "n3-downlink": "list-n3-dl-new", "n6-downlink": "list-n6-dl-new"}, "note": "控制面切换完成；gNB SRv6 段列表与 DN 回程列表未更新，旧 UPF 流表未清除"}
+  ]
+}
